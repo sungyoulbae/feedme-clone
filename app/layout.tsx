@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 import { Toaster } from "@/components/ui/toast";
 import { THEME_INIT_SCRIPT } from "@/features/theme";
 
+import { SiteHeader } from "./_components/site-header";
+
 const inter = Inter({subsets:['latin'],variable:'--font-sans'});
 
 const geistSans = Geist({
@@ -34,7 +36,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">
-        <Toaster>{children}</Toaster>
+        <Toaster>
+          <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 pb-16">
+            <SiteHeader />
+            {children}
+          </div>
+        </Toaster>
       </body>
     </html>
   );
