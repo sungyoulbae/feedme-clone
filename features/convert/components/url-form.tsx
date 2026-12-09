@@ -16,10 +16,11 @@ type UrlFormProps = {
   pending: boolean;
   onSubmit: (url: string) => void;
   onClear: () => void;
+  initialValue?: string;
 };
 
-export function UrlForm({ pending, onSubmit, onClear }: UrlFormProps) {
-  const [value, setValue] = useState("");
+export function UrlForm({ pending, onSubmit, onClear, initialValue = "" }: UrlFormProps) {
+  const [value, setValue] = useState(initialValue);
   const [invalid, setInvalid] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 

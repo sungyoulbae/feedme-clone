@@ -14,6 +14,10 @@ type PageResultProps = {
   source: string;
   /** Actions placed between the header and the body. */
   actions?: ReactNode;
+  /** Extra line under the meta line, such as when the page was saved. */
+  extraMeta?: ReactNode;
+  /** Shown in the author slot when the page has no author; omitted otherwise. */
+  missingAuthorLabel?: string;
 };
 
 const dateFormat = new Intl.DateTimeFormat("ko-KR", {
@@ -32,9 +36,10 @@ function displayUrl(url: string) {
   return url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 }
 
-export function PageResult({ page, source, actions }: PageResultProps) {
+export function PageResult({ page, source, actions, extraMeta, missingAuthorLabel }: PageResultProps) {
+  const author = page.author || missingAuthorLabel;
   const meta = [
-    page.author && <span key="author" data-meta="author">{page.author}</span>,
+    author && <span key="author" data-meta="author">{author}</span>,
     page.site && page.site !== page.author && <span key="site" data-meta="site">{page.site}</span>,
     page.published && <span key="published" data-meta="published">{formatPublished(page.published)}</span>,
     <a
@@ -63,6 +68,7 @@ export function PageResult({ page, source, actions }: PageResultProps) {
             </Fragment>
           ))}
         </CardDescription>
+        {extraMeta && <CardDescription>{extraMeta}</CardDescription>}
       </CardHeader>
       {actions && (
         <>

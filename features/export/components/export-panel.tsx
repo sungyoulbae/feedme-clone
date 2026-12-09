@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUpRightIcon, CopyIcon, DownloadIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +19,15 @@ function openInNewTab(url: string) {
   window.open(url, "_blank", "noopener");
 }
 
-export function ExportPanel({ page }: { page: ExportablePage }) {
+type ExportPanelProps = {
+  page: ExportablePage;
+  /** Placed before copy and download in the action row. */
+  leading?: ReactNode;
+  /** Placed at the far end of the action row. */
+  trailing?: ReactNode;
+};
+
+export function ExportPanel({ page, leading, trailing }: ExportPanelProps) {
   const document = useMemo(() => buildMarkdownDocument(page), [page]);
   const [choice, setChoice] = useState(NO_PROMPT);
   const [customPrompt, setCustomPrompt] = useState("");
@@ -77,7 +85,8 @@ export function ExportPanel({ page }: { page: ExportablePage }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {leading}
         <Button variant="outline" size="sm" onClick={copy}>
           <CopyIcon data-icon="inline-start" aria-hidden />
           복사
@@ -86,6 +95,7 @@ export function ExportPanel({ page }: { page: ExportablePage }) {
           <DownloadIcon data-icon="inline-start" aria-hidden />
           .md 다운로드
         </Button>
+        {trailing && <div className="ml-auto">{trailing}</div>}
       </div>
 
       <div className="flex flex-col gap-2">
