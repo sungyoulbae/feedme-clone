@@ -4,6 +4,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { Toaster } from "@/components/ui/toast";
 import { UrlToMarkdownApp } from "@/app/_components/url-to-markdown-app";
+import { getSavedAt, saveArticle } from "@/features/saved/actions";
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
+vi.mock("@/features/saved/actions", () => ({ getSavedAt: vi.fn(), saveArticle: vi.fn() }));
 
 const PAGE = {
   url: "https://stephango.com/saw",
@@ -27,23 +32,24 @@ function respondWith(body: unknown) {
   fetchMock.mockResolvedValueOnce(Response.json(body));
 }
 
-function setup() {
+function setup(props: React.ComponentProps<typeof UrlToMarkdownApp> = {}) {
   const user = userEvent.setup();
   // userEvent.setup() installs its own clipboard stub, so the mock goes in after it.
   writeText = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
   render(
     <Toaster>
-      <UrlToMarkdownApp />
+      <UrlToMarkdownApp {...props} />
     </Toaster>
   );
   const input = screen.getByRole("textbox", { name: "웹 페이지 URL" });
-  const convert = screen.getByRole("button", { name: "변환" });
+  // "변환 중…" while a URL handed in on first render is converting.
+  const convert = screen.getByRole("button", { name: /^변환/ });
   return { user, input, convert };
 }
 
-async function convertArticle(page = PAGE) {
-  const ctx = setup();
+async function convertArticle(page = PAGE, props: React.ComponentProps<typeof UrlToMarkdownApp> = {}) {
+  const ctx = setup(props);
   respondWith({ ok: true, page });
   await ctx.user.type(ctx.input, page.url);
   await ctx.user.click(ctx.convert);
@@ -60,6 +66,9 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.mocked(getSavedAt).mockReset();
+  vi.mocked(saveArticle).mockReset();
+  push.mockReset();
 });
 
 describe("입력", () => {
@@ -240,5 +249,84 @@ describe("내보내기", () => {
     await waitFor(() => expect(openMock).toHaveBeenCalledWith("https://chatgpt.com/", "_blank", "noopener"));
     expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^요약해줘\n\n# Use the saw/));
     expect(await screen.findByText(/입력창에 붙여넣으세요/)).toBeInTheDocument();
+  });
+});
+
+describe("저장", () => {
+  const SNAPSHOT = PAGE;
+
+  test("로그인 상태에서 처음 저장하면 변환 결과 그대로 저장하고 '저장됨'으로 바뀌며 알림에 저장한 글 보기가 있다", async () => {
+    vi.mocked(getSavedAt).mockResolvedValue(null);
+    vi.mocked(saveArticle).mockResolvedValue({ ok: true, replaced: false });
+    const { user } = await convertArticle(PAGE, { signedIn: true });
+
+    const save = await screen.findByRole("button", { name: "저장" });
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+
+    expect(saveArticle).toHaveBeenCalledWith(SNAPSHOT);
+    expect(await screen.findByRole("button", { name: "저장됨" })).toBeDisabled();
+    expect(await screen.findByText("저장했습니다")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "저장한 글 보기" }));
+    expect(push).toHaveBeenCalledWith("/saved");
+  });
+
+  test("연달아 눌러도 한 번만 저장한다", async () => {
+    vi.mocked(getSavedAt).mockResolvedValue(null);
+    vi.mocked(saveArticle).mockResolvedValue({ ok: true, replaced: false });
+    const { user } = await convertArticle(PAGE, { signedIn: true });
+
+    const save = await screen.findByRole("button", { name: "저장" });
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.dblClick(save);
+
+    await screen.findByRole("button", { name: "저장됨" });
+    expect(saveArticle).toHaveBeenCalledTimes(1);
+  });
+
+  test("이미 저장한 URL이면 '다시 저장'과 저장 시각 안내가 보이고, 다시 저장하면 바꿨다고 알린다", async () => {
+    vi.mocked(getSavedAt).mockResolvedValue("2026-12-02T11:31:00Z");
+    vi.mocked(saveArticle).mockResolvedValue({ ok: true, replaced: true });
+    const { user } = await convertArticle(PAGE, { signedIn: true });
+
+    const resave = await screen.findByRole("button", { name: "다시 저장" });
+    expect(getSavedAt).toHaveBeenCalledWith(PAGE.url);
+    expect(
+      screen.getByText("2026년 12월 2일 오후 8:31에 저장한 글입니다. 다시 저장하면 지금 변환한 내용으로 바뀝니다.")
+    ).toBeInTheDocument();
+
+    await user.click(resave);
+    expect(await screen.findByText("저장한 글을 지금 내용으로 바꿨습니다")).toBeInTheDocument();
+  });
+
+  test("로그아웃 상태에서 저장을 누르면 같은 URL로 돌아오는 로그인 화면으로 간다", async () => {
+    const { user } = await convertArticle(PAGE, { signedIn: false });
+
+    await user.click(screen.getByRole("button", { name: "저장" }));
+
+    expect(saveArticle).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith("/auth/login?next=" + encodeURIComponent("/?url=" + encodeURIComponent(PAGE.url)));
+  });
+
+  test("돌아올 URL이 주어지면 그 URL을 입력창에 넣고 바로 변환한다. 저장은 하지 않는다", async () => {
+    vi.mocked(getSavedAt).mockResolvedValue(null);
+    respondWith({ ok: true, page: PAGE });
+    setup({ signedIn: true, initialUrl: PAGE.url });
+
+    expect(await screen.findByRole("heading", { name: PAGE.title })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "웹 페이지 URL" })).toHaveValue(PAGE.url);
+    expect(await screen.findByRole("button", { name: "저장" })).toBeInTheDocument();
+    expect(saveArticle).not.toHaveBeenCalled();
+  });
+
+  test("변환에 실패하면 저장 버튼이 없다", async () => {
+    const { user, input, convert } = setup({ signedIn: true });
+    respondWith({ ok: false, reason: "no-content" });
+
+    await user.type(input, "https://app.example.com");
+    await user.click(convert);
+
+    await screen.findByRole("status");
+    expect(screen.queryByRole("button", { name: /저장/ })).not.toBeInTheDocument();
   });
 });

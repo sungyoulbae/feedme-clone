@@ -5,6 +5,8 @@ import { LogoutButton } from "@/features/auth";
 import { ThemeToggle } from "@/features/theme";
 import { createClient } from "@/lib/supabase/server";
 
+import { SiteNavLink } from "./site-nav-link";
+
 export async function SiteHeader() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
@@ -18,9 +20,8 @@ export async function SiteHeader() {
       <nav className="flex items-center gap-1" aria-label="계정">
         {signedIn ? (
           <>
-            <Link href="/settings" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-              설정
-            </Link>
+            <SiteNavLink href="/saved">저장한 글</SiteNavLink>
+            <SiteNavLink href="/settings">설정</SiteNavLink>
             <LogoutButton />
           </>
         ) : (

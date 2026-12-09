@@ -38,9 +38,10 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims()
   const user = data?.claims
 
-  // Only /settings needs a signed-in user; every other route stays public.
+  // Only /settings and /saved need a signed-in user; every other route stays public.
   // This is an optimistic redirect; the page itself verifies the user again.
-  if (!user && request.nextUrl.pathname.startsWith("/settings")) {
+  const protectedPath = ["/settings", "/saved"].some((path) => request.nextUrl.pathname.startsWith(path))
+  if (!user && protectedPath) {
     const url = request.nextUrl.clone()
     url.pathname = "/auth/login"
     url.search = `?next=${encodeURIComponent(request.nextUrl.pathname)}`

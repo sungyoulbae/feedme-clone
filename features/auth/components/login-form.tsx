@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 
 import { safeNextPath } from "../safe-next-path";
 
-export function LoginForm() {
+export function LoginForm({ notice, signUpHref = "/auth/sign-up" }: { notice?: string; signUpHref?: string }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +44,7 @@ export function LoginForm() {
         <CardDescription>이메일과 비밀번호로 로그인하세요.</CardDescription>
       </CardHeader>
       <CardContent>
+        {notice && <p className="mb-4 rounded-md bg-muted px-3 py-2 text-sm">{notice}</p>}
         <form onSubmit={handleLogin}>
           <FieldGroup>
             <Field>
@@ -76,7 +77,7 @@ export function LoginForm() {
           </FieldGroup>
           <p className="mt-4 text-center text-sm">
             계정이 없나요?{" "}
-            <Link href="/auth/sign-up" className="underline underline-offset-4">
+            <Link href={signUpHref} className="underline underline-offset-4">
               회원가입
             </Link>
           </p>
